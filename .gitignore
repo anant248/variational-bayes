@@ -1,0 +1,9 @@
+# Large data files (too big for GitHub; share separately)
+*.mat
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
