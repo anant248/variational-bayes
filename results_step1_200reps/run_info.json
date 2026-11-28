@@ -1,0 +1,20 @@
+{
+  "reps": 200,
+  "cases": [
+    "none",
+    "background",
+    "alpha1.25",
+    "alpha1.5",
+    "alpha2.5",
+    "beta1.5",
+    "wobble"
+  ],
+  "seed": 0,
+  "workers": 11,
+  "n_trials_per_condition": 4,
+  "minutes": 23.4,
+  "failures": [],
+  "python": "3.12.11",
+  "numpy": "2.3.2",
+  "finished": "2026-11-28 16:50"
+}

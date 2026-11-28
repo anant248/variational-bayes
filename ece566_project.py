@@ -403,7 +403,7 @@ if __name__ == "__main__":
               f"fit check {fit_check(freqs, P, theta)}")
 
     closed = np.r_[np.zeros(len(open_trials)), np.ones(len(closed_trials))]
-    res = compare(Ps, freqs, closed, method="laplace")    # method="vi" for the variational fit (slower)
+    res = compare(Ps, freqs, closed, fitter=fit_map)    # fitter=fit_vi for the variational fit (slower)
     for r in ["alpha", "beta"]:
         mean, lo, hi = res[r]
         print(f"{r} decay, closed vs open: x{np.exp(mean):.2f} "

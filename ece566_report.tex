@@ -1,0 +1,607 @@
+% ECE 566 Project Report
+% Rahiya Rasheed and Anant Goyal
+%
+% Working draft, built section by section.
+%  - Lines starting with % are notes to you. Delete them as you fill sections in.
+%  - Text in \todo{...} shows up in red so nothing gets forgotten.
+%  - Text marked "DRAFT" is a starting point; reword it in your own voice.
+%  - Figures live in the figures/ folder next to this file.
+%  - Cite with \cite{key}; keys are in the bibliography at the end.
+%  - Suggested length: about 6-8 pages for the main body, plus appendices.
+
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[skip=6pt]{caption}  % gap between a table caption and the table
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+\newcommand{\figplaceholder}[1]{\fbox{\parbox[c][4.5cm][c]{0.9\linewidth}{\centering\textcolor{gray}{#1}}}}
+
+\title{Did the Decay Time Change or the Background?\\
+\large A Whittle-Likelihood and Variational Bayes Study of EEG Rhythms}
+\author{Rahiya Rasheed \and Anant Goyal\\[2pt]
+\small ECE 566: Computational Inference and Learning, University of Illinois Urbana-Champaign}
+\date{December 12, 2026}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+% Written LAST (150-200 words): problem, method, how it was tested, main
+% numbers, takeaway.
+\todo{Abstract -- write at the end}
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}\label{sec:intro}
+
+% Paragraph 1 -- context. EEG rhythms; alpha grows when the eyes close.
+%   \cite{berger1929}: first human EEG; described the alpha rhythm and its
+%     suppression when the eyes open.
+%   \cite{barry2007}: modern quantitative eyes-closed vs eyes-open
+%     comparison; alpha (and other bands) drop when the eyes open.
+% Then: rhythms sit on an aperiodic, roughly 1/f background.
+%   \cite{he2014}: review of scale-free (1/f) brain activity; it coexists
+%     with oscillations but is a distinct signal.
+\todo{Context paragraph}
+
+% Paragraph 2 -- problem. Changes in the background can look like changes
+% in a rhythm.
+%   \cite{donoghue2020}: spectra = periodic peaks + aperiodic component;
+%     changes in the aperiodic part can be mistaken for changes in
+%     oscillations if the two are not separated.
+%   \cite{gao2017}: the aperiodic slope itself changes with brain state
+%     (linked to excitation/inhibition balance), so the background is not
+%     a fixed nuisance -- it really does differ between recordings.
+% End with the question: when eyes-closed and eyes-open spectra differ, is
+% it the decay time of the rhythm or the background?
+\todo{Problem paragraph}
+
+% Paragraph 3 -- scope: single channel (23), alpha and beta, 4-45 Hz,
+% 4 eyes-open vs 4 eyes-closed trials (other 8 held out for priors), plus
+% simulations with known parameters.
+\todo{Scope paragraph}
+
+% Contributions + one-line outline of the report.
+\begin{itemize}
+  \item \todo{Contribution 1, e.g. a spectral model with an explicit 1/f background fitted by Whittle likelihood}
+  \item \todo{Contribution 2, e.g. full-covariance variational Bayes, validated against Metropolis--Hastings}
+  \item \todo{Contribution 3, e.g. simulation study of bias, variance and false alarms vs a white-noise control model}
+  \item \todo{Contribution 4, e.g. eyes open vs eyes closed comparison with calibrated intervals}
+\end{itemize}
+
+% =====================================================================
+\section{Background}\label{sec:background}
+% For each reference: 2-4 sentences on what it did and how your work uses
+% it or differs from it.
+
+\subsection{Rhythms and the aperiodic background}
+% \cite{donoghue2020}: specparam/FOOOF fits Gaussian peaks + aperiodic
+%   component by least squares on the log spectrum. Ours: AR(2) peak shape
+%   (gives a decay time directly), likelihood-based fit, posterior intervals.
+% \cite{wen2016}: IRASA separates fractal and oscillatory parts by
+%   resampling; a non-parametric alternative.
+% \cite{he2014}, \cite{gao2017}: what the 1/f part is and why its slope
+%   changes.
+\todo{Discussion of \cite{donoghue2020}, \cite{wen2016}, \cite{he2014}, \cite{gao2017}}
+
+\subsection{Oscillator models and waveform shape}
+% \cite{matsuda2017}: decompose a time series into oscillators, each a
+%   damped rotation (AR(2)) with its own frequency and decay -- the model
+%   used here for alpha and beta.
+% \cite{cole2017}: brain rhythms are often non-sinusoidal; a sharp
+%   waveform puts power at harmonics, so a "beta" peak at twice the alpha
+%   frequency could be an alpha harmonic (motivates Experiment 3 and the
+%   harmonic check).
+\todo{Discussion of \cite{matsuda2017}, \cite{cole2017}}
+
+\subsection{Whittle likelihood}
+% \cite{whittle1953}: periodogram values at different frequencies are
+%   approximately independent, exponentially distributed around the true
+%   spectrum, giving a likelihood without a Kalman filter.
+% \cite{choudhuri2004}: for Gaussian series the Whittle likelihood and the
+%   exact likelihood are asymptotically equivalent (contiguous), which
+%   justifies using it inside Bayesian inference.
+\todo{Discussion of \cite{whittle1953}, \cite{choudhuri2004}}
+
+\subsection{Approximate Bayesian inference}
+% Laplace approximation; variational inference \cite{kucukelbir2017,blei2017};
+% Metropolis--Hastings \cite{metropolis1953,hastings1970} as the slow but
+% asymptotically exact reference; combining trials hierarchically
+% \cite{gelman2013}; Fisher information / Cramer--Rao \cite{kay1993}.
+\todo{Discussion of inference references}
+
+% =====================================================================
+\section{Model and Methods}\label{sec:methods}
+
+\subsection{Data and preprocessing}
+% Source of the data set (ask where Example_EEG.mat comes from).
+% 61-channel EEG, 16 trials of about 58 s at 1000 Hz, recorded with a
+% 1-90 Hz filter. Trials 1-8 eyes open, 9-16 eyes closed (confirmed from
+% the larger alpha power in trials 9-16). Channel 23. One-sided
+% periodogram, 4-45 Hz only. Power scaled so trial 1 has unit variance in
+% the band.
+\todo{Data description}
+
+\subsection{Model spectrum}\label{sec:model}
+Each rhythm $d\in\{\alpha,\beta\}$ is an AR(2) process with frequency $f_d$
+and decay time $\tau_d$ \cite{matsuda2017}:
+\begin{equation}
+  \rho_d = e^{-1/(f_s\tau_d)},\qquad
+  a_{1,d} = 2\rho_d\cos(2\pi f_d/f_s),\qquad
+  a_{2,d} = -\rho_d^2 .
+\end{equation}
+Its one-sided spectrum is
+\begin{equation}
+  S_d(f) = \frac{2q_d/f_s}{\bigl|1-a_{1,d}e^{-i\lambda}-a_{2,d}e^{-2i\lambda}\bigr|^2},
+  \qquad \lambda = 2\pi f/f_s ,
+\end{equation}
+where $q_d$ is set so that the rhythm's total variance is $V_d$
+(Appendix~\ref{app:ar2}). The background is
+$G(f) = B\,(f/10)^{-\chi}$ and the model spectrum is
+\begin{equation}
+  S_\theta(f) = S_\alpha(f) + S_\beta(f) + G(f),\qquad
+  \theta = (f_\alpha,\tau_\alpha,V_\alpha,f_\beta,\tau_\beta,V_\beta,B,\chi).
+  \label{eq:model}
+\end{equation}
+% Note: the proposal wrote y_t = ... + v_t, but the code has no separate
+% white-noise floor. Either drop v_t or add a constant to S.
+
+% DRAFT -- what the decay time does to the spectrum.
+The decay time sets the width of each spectral peak: a rhythm whose
+oscillations stay coherent for longer has poles closer to the unit circle
+and a narrower peak, with a full width at half maximum of roughly
+$1/(\pi\tau_d)$~Hz. The background slope $\chi$ sets how quickly the
+aperiodic power falls with frequency; on log--log axes $G(f)$ is a
+straight line of slope $-\chi$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fit_open_vs_closed.png}
+\caption{% DRAFT caption
+Periodogram of channel~23 and the fitted model for one eyes-open trial
+(trial~1, left) and one eyes-closed trial (trial~9, right). Grey: raw
+periodogram; black: periodogram averaged in 0.5~Hz bins (for display
+only; the fit uses the raw values); red: fitted model spectrum
+(Eq.~\ref{eq:model}); dashed and dotted: its alpha, beta and $1/f$
+background components. Power is scaled so that trial~1 has unit variance
+in 4--45~Hz.}
+\label{fig:fit}
+\end{figure}
+
+% DRAFT -- paragraph describing Figure 1.
+Figure~\ref{fig:fit} shows the model fitted to one trial from each
+condition. In both, the model follows the averaged periodogram across the
+whole 4--45~Hz band; over all eight analysed trials the ratio of data to
+model, averaged within five sub-bands, stays between 0.90 and 1.06. The
+two conditions differ in two ways at once. With the eyes closed the alpha
+peak is taller and much narrower (estimated decay time 124~ms against
+54~ms, i.e.\ a peak width of about 2.6~Hz against 5.9~Hz), and the
+background is flatter (slope 0.80 against 0.94). The beta peak is broad in
+both (29--41~ms). Because the rhythm and the background change together,
+a model that misattributes part of the background to the alpha peak would
+also misestimate how much the alpha decay time changed; separating the
+two is the aim of this work.
+
+\subsection{Whittle likelihood and priors}
+With periodogram values $P_j$ at frequencies $f_j$ \cite{whittle1953},
+\begin{equation}
+  \log p(P\mid\theta) \approx -\sum_j \Bigl[\log S_\theta(f_j) + \frac{P_j}{S_\theta(f_j)}\Bigr].
+\end{equation}
+\todo{One paragraph on parameterisation (logs, logistic frequency bands) and priors.}
+
+\begin{table}[h]
+\centering
+\caption{Priors. \todo{Fill from the code and say where each came from.}}
+\begin{tabular}{llll}
+\toprule
+Parameter & Prior & Centre / SD & Source \\
+\midrule
+$f_\alpha$, $f_\beta$ & Normal (Hz) & \todo{} & convention \\
+$\log\tau_\alpha$, $\log\tau_\beta$ & Normal & \todo{} & held-out trials \\
+$\chi$ & Normal & \todo{} & held-out trials \\
+$\log V_\alpha$, $\log V_\beta$, $\log B$ & Normal & \todo{} & stated ranges \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Posterior approximations}
+% (a) Laplace: mode + inverse negative Hessian.
+% (b) Variational Bayes \cite{kucukelbir2017}: q(theta) = N(m, L L^T),
+%     theta = m + L eps, ELBO, Adam updates.
+% (c) Metropolis-Hastings \cite{metropolis1953,hastings1970}: random-walk
+%     proposal scaled by 2.38^2/d, burn-in, acceptance rate.
+\begin{equation}
+  \mathcal{L}(m,L) = \mathbb{E}_{\epsilon\sim\mathcal N(0,I)}\bigl[\log p(\theta,P)\bigr]_{\theta=m+L\epsilon}
+  + \sum_i \log L_{ii} + \text{const.}
+\end{equation}
+\todo{Laplace, VI and MH paragraphs}
+
+\subsection{Combining trials and deciding}
+For trial $k$ with condition indicator $c_k\in\{0,1\}$ (1 = eyes closed),
+\begin{equation}
+  \widehat{\log\tau_k} = \mu + \delta\,c_k + \eta_k + \varepsilon_k,\qquad
+  \eta_k\sim\mathcal N(0,\sigma^2),\quad \varepsilon_k\sim\mathcal N(0,v_k),
+\end{equation}
+with $\mu$ integrated out analytically and $(\delta,\sigma)$ on a grid
+\cite{gelman2013} (Appendix~\ref{app:combine}).
+\todo{Decision rule: ``changed'' if the 95\% interval for $\delta$ excludes 0; ``no change'' if it lies inside $\pm\log 1.25$; otherwise ``unresolved''.}
+
+\subsection{Control model and precision benchmark}
+% Control: rhythms + white noise (background slope fixed at 0), same
+% priors and fitting otherwise.
+% Fisher information under the Whittle likelihood \cite{kay1993}, used as
+% a large-sample benchmark (Cramer-Rao assumes unbiasedness).
+\todo{Control model and Fisher benchmark}
+
+% =====================================================================
+\section{Experiments and Results}\label{sec:results}
+
+\subsection{Simulation setup}
+% True parameters from the fit to trial 9; true 1/f background made by
+% shaping white noise in frequency; trial-to-trial variation in power,
+% frequency and background; number of replicates.
+\todo{Simulation setup}
+
+\subsection{Experiment 1: background changes, decay fixed}\label{sec:exp1}
+% Numbers: results_step1_200reps/summary.csv (step1_montecarlo.py --reps 200).
+
+% DRAFT -- reword in your own voice.
+In Experiment~1 the true decay times are the same with the eyes open and
+closed, so the ideal estimator reports a ratio of 1 and every
+``changed'' call is a false alarm. Table~\ref{tab:exp1} summarises 200
+simulated experiments per case, each with four eyes-open and four
+eyes-closed recordings fitted by both models.
+
+When nothing changes, both models are close to unbiased, but the control
+model's estimate of the alpha change is about twice as variable (SD 0.250
+against 0.131 in log units) and it calls a change in 13.0\% of
+experiments, against 1.0\% for the full model. The decisive case is a
+background change alone: the background level halves and its slope
+flattens by 0.2 while both rhythms stay fixed. The full model is
+unaffected (bias $-0.004$, 2.0\% false alarms, 98.0\% coverage). The
+control model, which has a flat background and so cannot represent a
+change of slope, reports an alpha decay ratio of 1.36 (bias $+0.304$),
+calls a change in 37.5\% of experiments, and its 95\% intervals contain
+the true value only 60.5\% of the time. The beta estimate is much less
+affected (bias $+0.049$, 4.5\% false alarms).
+
+In the third case the true decay time varies from trial to trial (SD
+0.15 in log units) with no average change. The full model's estimate
+becomes more variable (SD 0.163 for alpha) and its coverage falls
+slightly below nominal (93.5\% for alpha, 91.5\% for beta), with 6.0\%
+and 7.0\% false alarms, close to the 5\% expected of a 95\% interval.
+\todo{Say why, if you agree: with four trials per condition the trial-to-trial SD $\sigma$ is hard to estimate.}
+In the two cases without trial-to-trial variation the full model's
+intervals are slightly conservative (97--99\% coverage). The full model
+never concludes ``no change'' for alpha, because with four trials per
+condition its 95\% intervals are wider than $\pm\log 1.25$. For beta,
+whose decay time is estimated about twice as precisely, it concludes
+``no change'' in 52\% (nothing changed) and 67\% (background change) of
+experiments.
+
+\begin{table}[h]
+\centering
+\caption{% DRAFT caption
+Experiment~1: accuracy of the estimated eyes-closed/eyes-open change in
+log decay time when the true decay times do not change (200 simulated
+experiments per row, 4 + 4 trials each). ``Ratio'' is $\exp$ of the
+mean estimated change; bias, SD and RMSE are in log units; ``flagged''
+is the share called ``changed'' (all false alarms here); ``coverage'' is
+the share of 95\% intervals that contain the true change.}
+\label{tab:exp1}
+\small
+\begin{tabular}{lllcccccc}
+\toprule
+Case & Rhythm & Model & Ratio & Bias & SD & RMSE & Flagged & Coverage \\
+\midrule
+Nothing changed        & alpha & full    & 0.99 & $-0.011$ & 0.131 & 0.131 & 1.0\%  & 99.0\% \\
+                       &       & control & 0.96 & $-0.038$ & 0.250 & 0.252 & 13.0\% & 87.0\% \\
+                       & beta  & full    & 1.00 & $+0.004$ & 0.068 & 0.068 & 1.0\%  & 99.0\% \\
+                       &       & control & 1.00 & $-0.003$ & 0.137 & 0.136 & 4.5\%  & 95.5\% \\
+\midrule
+Background $\times0.5$, & alpha & full    & 1.00 & $-0.004$ & 0.116 & 0.116 & 2.0\%  & 98.0\% \\
+slope $-0.2$           &       & control & 1.36 & $+0.304$ & 0.201 & 0.364 & 37.5\% & 60.5\% \\
+                       & beta  & full    & 1.00 & $+0.005$ & 0.064 & 0.064 & 3.0\%  & 97.0\% \\
+                       &       & control & 1.05 & $+0.049$ & 0.110 & 0.120 & 4.5\%  & 95.5\% \\
+\midrule
+Decay varies by trial  & alpha & full    & 0.98 & $-0.023$ & 0.163 & 0.164 & 6.0\%  & 93.5\% \\
+(SD 0.15), no change   &       & control & 0.96 & $-0.038$ & 0.296 & 0.298 & 14.5\% & 85.5\% \\
+                       & beta  & full    & 0.98 & $-0.017$ & 0.114 & 0.115 & 7.0\%  & 91.5\% \\
+                       &       & control & 0.97 & $-0.026$ & 0.184 & 0.186 & 6.0\%  & 92.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 2: decay changes, background fixed}\label{sec:exp2}
+% Numbers: results_step1_200reps/summary.csv, exp2_table.csv (figure),
+% bias_breakdown.csv / bias_single_trial.csv (step1_bias_check.py),
+% fisher_single_trial.csv / fisher_change.csv (step3_fisher.py).
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figures/exp2_detection.pdf}
+\caption{% DRAFT caption
+Experiment~2: the alpha decay time changes by a factor of 1 (no change),
+1.25, 1.5 or 2.5 between conditions, with the background fixed. (a)~Share
+of 200 simulated experiments in which each model calls a change in alpha
+(solid, a detection) and in beta (dashed, a false alarm, since beta never
+changes); error bars are 95\% Wilson intervals. (b)~Mean estimated alpha
+decay ratio with the middle 95\% of estimates; the dotted line marks a
+perfect estimate.}
+\label{fig:exp2}
+\end{figure}
+
+% DRAFT -- reword in your own voice.
+Figure~\ref{fig:exp2} and Table~\ref{tab:exp2} show what happens when
+the decay time really changes. With the full model the detection rate
+rises with the size of the change, from 19.5\% at a ratio of 1.25 to
+65.5\% at 1.5 and 100\% at 2.5, while false alarms on beta stay at or
+below 2\%. The control model detects alpha changes about as often, but
+for the wrong reason: it overstates them (an estimated ratio of 1.86 for
+a true 1.5, and 4.11 for a true 2.5, where its intervals contain the
+truth only 38\% of the time), and it moves part of the change into the
+beta rhythm, falsely flagging a beta change in up to 58\% of experiments.
+A 1.5-fold change in beta decay is detected in every experiment by both
+models; there the control model falsely flags alpha in 16.0\% of
+experiments, against 0.5\% for the full model.
+
+\begin{table}[h]
+\centering
+\caption{% DRAFT caption
+Experiment~2: estimated change in log decay time of the rhythm that
+changed (200 simulated experiments per row). ``Detected'' is the share
+called ``changed''; ``other flagged'' is the share in which the rhythm
+that did \emph{not} change was called ``changed'' (a false alarm).}
+\label{tab:exp2}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+True change & Model & Ratio & Bias & SD & Detected & Coverage & Other flagged \\
+\midrule
+Alpha $\times1.25$ & full    & 1.22 & $-0.026$ & 0.121 & 19.5\%  & 99.5\% & 2.0\%  \\
+                   & control & 1.30 & $+0.040$ & 0.279 & 23.5\%  & 85.5\% & 9.0\%  \\
+Alpha $\times1.5$  & full    & 1.44 & $-0.039$ & 0.128 & 65.5\%  & 97.5\% & 1.5\%  \\
+                   & control & 1.86 & $+0.213$ & 0.355 & 60.5\%  & 73.0\% & 30.0\% \\
+Alpha $\times2.5$  & full    & 2.32 & $-0.074$ & 0.113 & 100.0\% & 96.5\% & 0.5\%  \\
+                   & control & 4.11 & $+0.497$ & 0.290 & 97.5\%  & 38.0\% & 58.0\% \\
+Beta $\times1.5$   & full    & 1.48 & $-0.014$ & 0.061 & 100.0\% & 99.0\% & 0.5\%  \\
+                   & control & 1.57 & $+0.048$ & 0.102 & 100.0\% & 97.5\% & 16.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% DRAFT -- where the full model's small bias comes from.
+The full model slightly understates large changes: at a true ratio of
+2.5 the bias is $-0.074$ (Monte Carlo standard error 0.008), an
+estimated ratio of 2.32. Re-running the trial-combining stage from the
+saved single-trial fits reproduces the estimates exactly and lets us
+switch parts of it off. Replacing the $\mathcal N(0,0.7^2)$ prior on
+$\delta$ by an essentially flat one reduces the bias to $-0.033$ (s.e.\
+0.008), so about half of it is the intended shrinkage of that prior
+towards ``no change''. The rest comes from the single-trial fits: the
+posterior mode of $\log\tau_\alpha$ is biased by $+0.047$ for the true
+eyes-open value (124~ms) but by $-0.029$ for the eyes-closed value
+(309~ms), partly because the stage-1 prior (centred at 149~ms) pulls both
+towards it. Dividing that prior back out (Section~\ref{sec:methods})
+removes about $0.04$ of this, as intended. The bias grows with the
+size of the change ($-0.026$, $-0.039$, $-0.074$ for ratios 1.25, 1.5
+and 2.5) and cancels when nothing changes. It is small compared with the
+spread of the estimates (SD 0.113), and coverage stays at 96.5\%.
+
+% DRAFT -- precision benchmark (method: Section 3.6, derivation: appendix).
+\paragraph{Comparison with the Fisher information.}
+Table~\ref{tab:fisher} compares the precision of single-trial estimates
+of $\log\tau$ with the large-sample prediction from the Whittle Fisher
+information, averaged over the same trial-to-trial variation as the
+simulation. For one 58-second recording the predicted SD is about 0.20
+for $\log\tau_\alpha$ (roughly $\pm20\%$ in decay time) and 0.10 for
+$\log\tau_\beta$. The fits come close to this: across all cases,
+conditions and both rhythms, the Monte Carlo SD of the estimation error
+is 0.87--1.00 times the prediction, the SD the fit itself reports
+(Laplace) matches both, and single-trial 95\% intervals contain the
+truth 93.9--96.6\% of the time. The fits can sit slightly below the
+Cram\'er--Rao bound because they are not unbiased: the prior, and the
+small bias described above ($+0.04$ to $+0.06$ for $\log\tau_\alpha$ at
+124~ms), trade a little bias for variance, so the RMSE, rather than the
+SD, is the fairer comparison, and it is close to the bound. For the
+four-against-four change, the Monte Carlo SD is 0.83--1.00 times the
+prediction, lower mainly because of the shrinkage prior on $\delta$.
+
+\begin{table}[h]
+\centering
+\caption{% DRAFT caption
+Single-trial precision of $\log\tau$ (full model, eyes-open trials of
+the ``nothing changed'' case, 800 simulated recordings), compared with
+the Whittle Fisher information. ``With prior'' adds the prior precision.
+Log units.}
+\label{tab:fisher}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{2}{c}{Fisher prediction} & \multicolumn{4}{c}{Monte Carlo} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-7}
+Rhythm & SD & with prior & SD & Bias & RMSE & Reported SD & Coverage \\
+\midrule
+Alpha (124 ms) & 0.205 & 0.196 & 0.190 & $+0.048$ & 0.196 & 0.199 & 95.8\% \\
+Beta (29 ms)   & 0.102 & 0.099 & 0.098 & $+0.008$ & 0.098 & 0.098 & 95.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 3: model mismatch}
+% Non-sinusoidal alpha whose harmonic falls in the beta band \cite{cole2017}.
+\todo{Results and interpretation}
+
+\subsection{Checking the variational approximation}\label{sec:vicheck}
+% Numbers: results_step2/posterior_summary.csv, diagnostics.csv,
+% run_info.json (step2_vi_vs_mh.py, seed 0; re-run reproduced them exactly).
+
+% DRAFT -- reword in your own voice.
+To check the Gaussian approximations we fitted all eight real trials
+three ways: Laplace, full-covariance VI, and random-walk
+Metropolis--Hastings (60{,}000 steps, first sixth discarded, acceptance
+rate 0.25--0.28, effective sample size at least 216 for every reported
+parameter). Table~\ref{tab:vi} shows one trial from each condition.
+Across all eight trials the three methods agree on the posterior
+\emph{means}: VI and MH differ by at most 0.2 MH standard deviations for
+every parameter. They do not fully agree on the \emph{widths}
+(Table~\ref{tab:viwidth}). On the eyes-closed trials, where the alpha
+peak is strong, the Gaussian SDs are 87--97\% of MH's. On the eyes-open
+trials they are narrower: 68--69\% for the background parameters
+$\log B$ and $\chi$, and 79\% for $\log\tau_\alpha$ (71--87\% across the
+four trials).
+
+Two diagnostics show that this narrowing comes from the shape of the
+posterior, not from the optimiser. First, running the same VI algorithm
+on a target that is exactly Gaussian (the Laplace approximation of each
+trial, whose SDs are known) recovers those SDs to within 5\% (ratios
+0.98--1.05, average 1.00). Second, a more careful VI run, with four times as many
+random draws per step and twice as many iterations, gives the same SDs
+as the default run. The MH samples, by contrast, show that on the
+eyes-open trials the posteriors of $\log B$ and $\chi$ are skewed (mean
+skewness $-1.2$) and heavy-tailed (mean excess kurtosis 2.9, up to 5.1),
+whereas a Gaussian has 0 for both. A Gaussian $q$ fitted by minimising
+$\mathrm{KL}(q\,\|\,p)$ tends to fit the bulk of the posterior and miss
+such a tail, so it underestimates the spread \cite{blei2017}.
+
+Two conclusions follow. Laplace and VI agree closely with each other,
+which justifies using the much faster Laplace fit (under 1~s per trial
+against about 22~s for VI and 21~s for MH) inside the Monte Carlo study,
+where the simulated posteriors are close to Gaussian (Laplace SDs match
+the observed spread, Table~\ref{tab:fisher}). On real eyes-open trials,
+however, both Gaussian approximations understate the uncertainty in
+$\log\tau_\alpha$ by roughly 13--29\%, which should be kept in mind when
+reading the real-data intervals.
+\todo{Decide whether the final real-data comparison should also be run with MH-based trial summaries.}
+
+\begin{table}[h]
+\centering
+\caption{% DRAFT caption
+Posterior mean $\pm$ SD from the three methods for one eyes-open trial
+(1) and one eyes-closed trial (9). Decay times are $\log$ of seconds
+(e.g.\ $-2.95$ is 52~ms); $\log B$ is in the scaled power units of
+Section~\ref{sec:methods}.}
+\label{tab:vi}
+\small
+\begin{tabular}{llccc}
+\toprule
+Trial & Parameter & Laplace & VI & MH \\
+\midrule
+1 (open)   & $\log\tau_\alpha$ & $-2.92 \pm 0.270$ & $-2.95 \pm 0.267$ & $-2.97 \pm 0.309$ \\
+           & $\log\tau_\beta$  & $-3.21 \pm 0.109$ & $-3.22 \pm 0.111$ & $-3.22 \pm 0.114$ \\
+           & $\log B$          & $-4.15 \pm 0.172$ & $-4.16 \pm 0.153$ & $-4.20 \pm 0.231$ \\
+           & $\chi$            & $0.94 \pm 0.117$  & $0.94 \pm 0.104$  & $0.91 \pm 0.157$ \\
+\midrule
+9 (closed) & $\log\tau_\alpha$ & $-2.09 \pm 0.161$ & $-2.09 \pm 0.167$ & $-2.09 \pm 0.173$ \\
+           & $\log\tau_\beta$  & $-3.53 \pm 0.109$ & $-3.55 \pm 0.104$ & $-3.56 \pm 0.116$ \\
+           & $\log B$          & $-4.71 \pm 0.136$ & $-4.73 \pm 0.134$ & $-4.76 \pm 0.165$ \\
+           & $\chi$            & $0.80 \pm 0.081$  & $0.80 \pm 0.082$  & $0.79 \pm 0.090$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{% DRAFT caption
+Posterior SD of each Gaussian approximation divided by the MH posterior
+SD, averaged over the four trials of each condition (1.00 = same width as
+MH). ``Careful VI'': 16 draws per step, 2000 iterations. ``VI on
+Gaussian'': VI run on an exactly Gaussian target, divided by that
+target's true SD. Last two columns: shape of the MH posterior (0 for a
+Gaussian).}
+\label{tab:viwidth}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{4}{c}{SD relative to MH} & \multicolumn{2}{c}{MH shape} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}
+Condition & Parameter & Laplace & VI & Careful VI & VI on Gauss. & Skew. & Ex.\ kurt. \\
+\midrule
+Eyes open   & $\log\tau_\alpha$ & 0.78 & 0.79 & 0.78 & 1.02 & $-0.30$ & 0.83 \\
+            & $\log\tau_\beta$  & 0.91 & 0.88 & 0.89 & 1.00 & $+0.03$ & 0.20 \\
+            & $\log B$          & 0.78 & 0.68 & 0.66 & 1.00 & $-1.20$ & 2.85 \\
+            & $\chi$            & 0.79 & 0.69 & 0.69 & 1.00 & $-1.15$ & 2.92 \\
+\midrule
+Eyes closed & $\log\tau_\alpha$ & 0.97 & 0.97 & 0.98 & 1.00 & $+0.05$ & 0.07 \\
+            & $\log\tau_\beta$  & 0.96 & 0.93 & 0.94 & 1.00 & $-0.06$ & 0.22 \\
+            & $\log B$          & 0.88 & 0.87 & 0.90 & 1.00 & $-0.64$ & 1.08 \\
+            & $\chi$            & 0.92 & 0.93 & 0.95 & 1.01 & $-0.30$ & 0.49 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Real EEG: eyes open vs eyes closed}
+% Refer back to Figure~\ref{fig:fit}. Table of per-trial estimates (can go
+% in the appendix), combined alpha and beta decay ratios with 95%
+% intervals, full model vs control, same-condition control pairs,
+% harmonic check.
+\todo{Results and interpretation}
+
+% =====================================================================
+\section{Discussion and Conclusions}\label{sec:conclusions}
+% 1. Answer objectives (i) and (ii) directly.
+% 2. Limitations: one channel, 4 trials per condition, AR(2) peak shape,
+%    Whittle approximation, choice of priors.
+% 3. Future work.
+\todo{Discussion and conclusions}
+
+% =====================================================================
+\begin{thebibliography}{99}\small
+\bibitem{berger1929} H.~Berger, ``{\"U}ber das Elektrenkephalogramm des Menschen,'' \emph{Archiv f{\"u}r Psychiatrie und Nervenkrankheiten}, 87:527--570, 1929.
+\bibitem{barry2007} R.~J.~Barry, A.~R.~Clarke, S.~J.~Johnstone, C.~A.~Magee, J.~A.~Rushby, ``EEG differences between eyes-closed and eyes-open resting conditions,'' \emph{Clinical Neurophysiology}, 118(12):2765--2773, 2007.
+\bibitem{he2014} B.~J.~He, ``Scale-free brain activity: past, present, and future,'' \emph{Trends in Cognitive Sciences}, 18(9):480--487, 2014.
+\bibitem{donoghue2020} T.~Donoghue et al., ``Parameterizing neural power spectra into periodic and aperiodic components,'' \emph{Nature Neuroscience}, 23:1655--1665, 2020.
+\bibitem{gao2017} R.~Gao, E.~J.~Peterson, B.~Voytek, ``Inferring synaptic excitation/inhibition balance from field potentials,'' \emph{NeuroImage}, 158:70--78, 2017.
+\bibitem{wen2016} H.~Wen and Z.~Liu, ``Separating fractal and oscillatory components in the power spectrum of neurophysiological signal,'' \emph{Brain Topography}, 29(1):13--26, 2016.
+\bibitem{matsuda2017} T.~Matsuda and F.~Komaki, ``Time series decomposition into oscillation components and phase estimation,'' \emph{Neural Computation}, 29(2):332--367, 2017.
+\bibitem{cole2017} S.~R.~Cole and B.~Voytek, ``Brain oscillations and the importance of waveform shape,'' \emph{Trends in Cognitive Sciences}, 21(2):137--149, 2017.
+\bibitem{whittle1953} P.~Whittle, ``Estimation and information in stationary time series,'' \emph{Arkiv f{\"o}r Matematik}, 2(5):423--434, 1953.
+\bibitem{choudhuri2004} N.~Choudhuri, S.~Ghosal, A.~Roy, ``Contiguity of the Whittle measure for a Gaussian time series,'' \emph{Biometrika}, 91(1):211--218, 2004.
+\bibitem{kucukelbir2017} A.~Kucukelbir, D.~Tran, R.~Ranganath, A.~Gelman, D.~M.~Blei, ``Automatic differentiation variational inference,'' \emph{J. Mach. Learn. Res.}, 18(14):1--45, 2017.
+\bibitem{blei2017} D.~M.~Blei, A.~Kucukelbir, J.~D.~McAuliffe, ``Variational inference: a review for statisticians,'' \emph{J. Amer. Statist. Assoc.}, 112(518):859--877, 2017.
+\bibitem{metropolis1953} N.~Metropolis, A.~W.~Rosenbluth, M.~N.~Rosenbluth, A.~H.~Teller, E.~Teller, ``Equation of state calculations by fast computing machines,'' \emph{J. Chem. Phys.}, 21:1087--1092, 1953.
+\bibitem{hastings1970} W.~K.~Hastings, ``Monte Carlo sampling methods using Markov chains and their applications,'' \emph{Biometrika}, 57(1):97--109, 1970.
+\bibitem{gelman2013} A.~Gelman, J.~B.~Carlin, H.~S.~Stern, D.~B.~Dunson, A.~Vehtari, D.~B.~Rubin, \emph{Bayesian Data Analysis}, 3rd ed., CRC Press, 2013.
+\bibitem{kay1993} S.~M.~Kay, \emph{Fundamentals of Statistical Signal Processing: Estimation Theory}, Prentice Hall, 1993.
+\end{thebibliography}
+
+% =====================================================================
+\appendix
+\section{Derivations}
+
+\subsection{AR(2) spectrum and variance}\label{app:ar2}
+% Derive S_d(f) from the transfer function 1/(1 - a1 z^-1 - a2 z^-2), the
+% unit-noise variance (1-a2)/((1+a2)((1-a2)^2 - a1^2)) used to set q_d, and
+% the peak width ~ 1/(pi tau).
+\todo{Derivation}
+
+\subsection{Whittle log-likelihood}
+\todo{Derivation}
+
+\subsection{ELBO and its gradients}
+\todo{Derivation}
+
+\subsection{Fisher information under the Whittle likelihood}
+% I_jk(theta) = sum_j d_j log S(f_j) * d_k log S(f_j).
+\todo{Derivation}
+
+\subsection{Combining trials: integrating out the mean}\label{app:combine}
+\todo{Derivation}
+
+\section{Additional tables and figures}
+% Per-trial estimates for all 8 real trials, MH trace plots, extra
+% simulation cases.
+\todo{Extra results}
+
+\section{Code}
+\todo{Code location and how to run it}
+
+\end{document}
